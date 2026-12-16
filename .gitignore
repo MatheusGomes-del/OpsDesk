@@ -1,0 +1,7 @@
+AGENTS.md
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/

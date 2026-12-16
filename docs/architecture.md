@@ -1,0 +1,151 @@
+# OpsDesk Platform — arquitetura
+
+## Objetivo e escopo
+
+A OpsDesk Platform será uma plataforma para gerenciamento de incidentes de TI. A primeira versão será um monólito modular: uma aplicação FastAPI organizada por domínio, com API stateless e PostgreSQL como banco principal. Essa forma mantém a implantação simples no início e permite escalar réplicas sem estado de sessão local.
+
+O escopo inicial da API compreende **Health, Users, Auth e Incidents**. Os módulos **Teams, Services e Audit** serão adicionados progressivamente quando os fluxos de negócio justificarem sua existência. Até lá, incidentes podem conter atribuições simples, sem introduzir prematuramente entidades e relacionamentos adicionais.
+
+## Tecnologias escolhidas
+
+- Python e FastAPI para a API HTTP.
+- PostgreSQL como banco relacional.
+- SQLAlchemy para persistência e connection pooling.
+- Alembic para migrations controladas.
+- Pytest para testes unitários e de integração.
+- Docker e Docker Compose para build e ambiente local reproduzível.
+- GitHub Actions para CI e Trivy para análise de vulnerabilidades.
+- Linux, Shell e Ansible para operação e automação.
+- Kubernetes com k3d para o primeiro ambiente orquestrado local.
+- Prometheus, Grafana, Loki, OpenTelemetry e Jaeger para observabilidade.
+- Terraform e DigitalOcean ou AWS para uma etapa posterior de infraestrutura em Cloud.
+
+## Organização modular
+
+Estrutura de referência da aplicação:
+
+```text
+app/
+├── main.py
+├── api/
+│   ├── router.py
+│   └── v1/
+├── core/
+│   ├── config.py
+│   ├── security.py
+│   └── logging.py
+├── db/
+│   ├── session.py
+│   └── base.py
+└── modules/
+    ├── health/
+    ├── users/
+    ├── auth/
+    └── incidents/
+```
+
+Cada módulo de domínio poderá conter rotas, schemas, serviços, repositórios e modelos conforme a necessidade. A camada HTTP não deve concentrar regras de negócio ou acesso direto ao banco. A API terá prefixo versionado `/api/v1`.
+
+## Módulos iniciais
+
+- **Health:** liveness e readiness. A readiness considera dependências necessárias à operação.
+- **Users:** cadastro, consulta e estado das contas.
+- **Auth:** login, emissão e renovação de tokens, logout e validação de acesso.
+- **Incidents:** criação, consulta, atribuição inicial e transições de estado.
+
+Teams, Services e Audit ficam fora do escopo inicial. A linha do tempo do incidente será mantida por eventos associados ao próprio incidente.
+
+## Ciclo de vida dos incidentes
+
+Estados iniciais:
+
+- `open`: registrado e aguardando triagem.
+- `in_progress`: investigação ou mitigação em andamento.
+- `resolved`: solução aplicada, aguardando confirmação ou eventual reabertura.
+- `closed`: resolução confirmada e incidente encerrado.
+
+Transições permitidas:
+
+| Estado atual | Próximo estado | Regra |
+|---|---|---|
+| `open` | `in_progress` | Usuário autorizado inicia o trabalho. |
+| `in_progress` | `resolved` | Usuário autorizado registra a resolução. |
+| `resolved` | `closed` | Usuário autorizado confirma o encerramento. |
+| `resolved` | `in_progress` | Usuário autorizado reabre por solução insuficiente ou recorrência. |
+
+Transições `open` para `resolved` ou `closed`, `in_progress` para `closed`, `closed` para qualquer estado e transição para o mesmo estado são bloqueadas. Uma recorrência após `closed` gera um novo incidente relacionado. Resolução exige descrição. Cada transição válida registra estado anterior e novo, ator e horário; transições inválidas não alteram o estado.
+
+## Modelo inicial de dados
+
+- **users:** ID, nome, e-mail único, hash de senha, estado da conta e timestamps.
+- **incidents:** ID interno, identificador público legível (por exemplo, `INC-000001`), título, descrição, severidade, prioridade, estado, responsável/atribuído quando aplicável, criador, timestamps e horário de resolução.
+- **incident_events:** incidente, autor, tipo de evento, estado anterior/novo quando aplicável, descrição e horário. Permite reconstruir a linha do tempo.
+- **auth_sessions:** identificador da sessão/refresh token armazenado como hash, usuário, expiração, estado de revogação e timestamps. O token original não é persistido.
+
+Chaves estrangeiras e restrições de unicidade protegerão a integridade. Índices serão escolhidos para consultas operacionais frequentes, como estado, severidade, prioridade e data de criação. Exclusões em cascata não serão usadas para apagar histórico de eventos. O schema será alterado por migrations Alembic; a aplicação não criará tabelas automaticamente ao iniciar.
+
+## Segurança e autenticação
+
+### Senhas
+
+Senhas serão armazenadas somente como hash **Argon2id**, nunca em texto claro ou em formato reversível. Parâmetros serão calibrados e configuráveis conforme o ambiente. A validação limitará o tamanho aceito. Respostas de autenticação não revelarão se uma conta existe. Rate limiting no login é requisito antes de exposição pública.
+
+### JWT e sessões
+
+- Access token com validade inicial de **15 minutos**.
+- Refresh token com validade inicial de **7 dias**, uso único e rotação a cada renovação.
+- Refresh sessions persistidas para permitir logout, revogação e detecção de reutilização; somente hash do token será guardado.
+- Claims: `sub`, `iss`, `aud`, `iat`, `exp` e `jti`; sem senhas ou dados pessoais desnecessários.
+- Validar assinatura, allowlist explícita de algoritmo, emissor, audiência, expiração, início de validade quando presente e existência/estado do usuário.
+- Rejeitar `alg=none`, algoritmos inesperados e claims obrigatórias ausentes. Usuários desabilitados e sessões revogadas não autenticam nem renovam tokens.
+- Chaves de assinatura serão fornecidas por Secrets externos ao código e à imagem, com rotação planejada antes de produção.
+- Respostas de autenticação serão genéricas. Logs nunca conterão tokens nem cabeçalhos `Authorization`.
+
+As durações são valores iniciais para revisão conforme o cliente e os fluxos de uso forem definidos.
+
+### Configuração, logs e Secrets
+
+Configurações serão validadas na inicialização e fornecidas por variáveis de ambiente. `.env.example` conterá apenas nomes e valores fictícios; arquivos `.env` reais não serão versionados e terão permissões restritas. Nenhum Secret será embutido no código, Dockerfile, imagem, manifest versionado ou log.
+
+Em produção, Secrets virão do mecanismo seguro do ambiente, como Secrets do Kubernetes com proteção apropriada ou serviço de Secrets do provedor Cloud. Terraform não deverá guardar valores secretos em código ou state sem proteção explícita.
+
+Logs estruturados incluirão timestamp, nível, serviço, ambiente e request/correlation ID. Senhas, hashes, JWTs, refresh tokens, chaves, strings de conexão com credenciais, cabeçalhos de autorização e dados pessoais desnecessários serão redigidos. Stack traces e detalhes internos não serão enviados ao cliente.
+
+## Connection pooling
+
+Será usado o pool do SQLAlchemy com valores iniciais explícitos para o laboratório:
+
+- `pool_size=5`
+- `max_overflow=5`
+- `pool_timeout=30s`
+- `pool_pre_ping=True`
+- `pool_recycle` definido conforme o limite de vida das conexões da infraestrutura
+
+Sessões serão curtas, vinculadas ao escopo da requisição e sempre fechadas. Transações não ficarão abertas durante chamadas externas ou tarefas demoradas.
+
+Cada processo tem seu próprio pool. O limite superior de conexões diretas será calculado como:
+
+```text
+réplicas × processos por réplica × (pool_size + max_overflow)
+```
+
+O orçamento total deve ficar abaixo de `max_connections` do PostgreSQL, reservando conexões para migrations, administração e monitoramento. Aumentar réplicas ou workers exige recalcular esse orçamento. Se a escala exceder a capacidade de conexões diretas, será avaliado PgBouncer ou pooler gerenciado antes de elevar o limite do banco. Os valores acima são baseline de desenvolvimento, não garantia de capacidade de produção.
+
+## Estratégia de testes
+
+- Testes unitários das regras de negócio, autorização e transições sem dependência de infraestrutura externa.
+- Testes de integração com PostgreSQL isolado, migrations aplicadas e dados independentes por teste.
+- Testes HTTP de autenticação, permissões, contratos, erros e validação.
+- Validação de migrations a partir de banco vazio e entre revisões.
+- Cobertura será acompanhada como indicador, sem substituir revisão de cenários e comportamento.
+
+## Evolução da infraestrutura
+
+1. Desenvolvimento local com Docker Compose e PostgreSQL persistente em volume nomeado.
+2. CI com testes, build e análise Trivy; migrations como etapa explícita e controlada.
+3. Scripts Linux e Ansible para operação repetível.
+4. Observabilidade integrada com métricas, logs e traces.
+5. Kubernetes local com k3d após o gate operacional definido no roadmap.
+6. Terraform e Cloud após escolha de provedor, revisão de plano e avaliação de custo.
+
+Compose não representa automaticamente produção. Recursos em Cloud não serão mantidos sem necessidade; custos, desligamento e recuperação serão documentados para a etapa correspondente.
