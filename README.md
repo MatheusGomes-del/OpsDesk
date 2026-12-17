@@ -16,14 +16,14 @@ support requests, incidents, and infrastructure assets.
 
 ## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Backend | Python / FastAPI |
-| Frontend | React / TypeScript |
-| Database | PostgreSQL |
-| Containers | Docker |
-| Orchestration | Kubernetes |
-| CI/CD | GitHub Actions |
+| Component | Technology | Status |
+|---|---|---|
+| Backend | Python / FastAPI | Implemented |
+| Database and migrations | PostgreSQL / SQLAlchemy / Alembic | Implemented |
+| Frontend | React / TypeScript | Planned |
+| Containers | Docker | Planned |
+| Orchestration | Kubernetes | Planned |
+| CI/CD | GitHub Actions | Planned |
 
 ## Documentation
 
@@ -33,9 +33,7 @@ support requests, incidents, and infrastructure assets.
 
 ## Project Status
 
-Backend foundation implemented: FastAPI application, validated environment
-configuration, and versioned liveness/readiness endpoints. Persistence,
-authentication, and incident workflows are planned for later deliveries.
+Backend foundation implemented: FastAPI application, validated environment configuration, PostgreSQL connectivity, SQLAlchemy session management, and Alembic migration infrastructure. Business data models, authentication, and incident workflows are planned for later deliveries.
 
 ## Backend local development
 
@@ -54,11 +52,29 @@ accepts `development`, `test`, or `production`. Configuration is validated
 when the application starts. `.env` is local configuration and must not be
 committed; `.env.example` contains only fictitious defaults.
 
+PostgreSQL is configured with `OPSDESK_DATABASE_URL`, using the
+`postgresql+psycopg://` scheme. `OPSDESK_DB_POOL_RECYCLE` sets the SQLAlchemy
+connection lifetime in seconds (default: `1800`); set it below the database or
+proxy connection lifetime when that limit is known. The pool uses 5 persistent
+connections, up to 5 overflow connections, a 30-second timeout, and pre-ping.
+The pool is per application process, so account for each worker and replica.
+
+Migrations are an explicit operator action and do not run when the API starts:
+
+```bash
+alembic upgrade head
+alembic current
+```
+
+The initial Alembic revision is intentionally empty because the first business
+model belongs to a later delivery. It records a version baseline without
+creating speculative application tables.
+
 Health endpoints:
 
 - `GET http://127.0.0.1:8000/api/v1/health/live` — process liveness.
-- `GET http://127.0.0.1:8000/api/v1/health/ready` — readiness. It reports
-  ready while the service has no external dependencies.
+- `GET http://127.0.0.1:8000/api/v1/health/ready` — readiness. It checks
+  PostgreSQL availability by running `SELECT 1`.
 
 Run the automated tests with:
 
@@ -66,9 +82,17 @@ Run the automated tests with:
 pytest
 ```
 
+PostgreSQL integration tests run only when
+`OPSDESK_TEST_DATABASE_URL` points to a dedicated, empty PostgreSQL database
+using the same `postgresql+psycopg://` driver. They apply the migration, check
+readiness against the database, and downgrade to `base`; Alembic retains its
+internal `alembic_version` table with no revision recorded. Never point this
+variable at a database with data you need to retain.
+
 If startup fails with a configuration validation error, check that
-`OPSDESK_APP_ENV` is set to one of the supported values. The health routes do
-not expose dependency status until dependencies are added in a later delivery.
+`OPSDESK_APP_ENV` and `OPSDESK_DATABASE_URL` are set to valid values.
+Liveness does not contact PostgreSQL; readiness runs `SELECT 1` and responds
+with HTTP 503 and a generic status if PostgreSQL is unavailable.
 
 ## License
 
