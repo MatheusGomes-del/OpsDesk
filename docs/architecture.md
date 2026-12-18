@@ -77,12 +77,17 @@ Transições `open` para `resolved` ou `closed`, `in_progress` para `closed`, `c
 
 ## Modelo inicial de dados
 
-- **users:** ID, nome, e-mail único, hash de senha, estado da conta e timestamps.
+- **users:** ID UUID, nome, e-mail único, hash de senha, papel (`admin` ou `user`), estado ativo e timestamps. `role` e `is_active` têm defaults na aplicação e no PostgreSQL; `ck_users_role` limita os papéis e `uq_users_email` garante e-mail único.
+- **auth_sessions:** ID UUID, usuário, criação e estado/reason de revogação. `user_id` referencia `users.id` com `ON DELETE CASCADE`; `ix_auth_sessions_user_id` auxilia a busca das sessões do usuário.
+- **auth_refresh_tokens:** ID UUID, sessão, hash do token, emissão, expiração, consumo, revogação e referência opcional ao token substituto. `session_id` referencia `auth_sessions.id` com `ON DELETE CASCADE`; `replaced_by_id` referencia a própria tabela com `ON DELETE SET NULL`. `uq_auth_refresh_tokens_token_hash` impede hashes duplicados; índices cobrem sessão e expiração.
 - **incidents:** ID interno, identificador público legível (por exemplo, `INC-000001`), título, descrição, severidade, prioridade, estado, responsável/atribuído quando aplicável, criador, timestamps e horário de resolução.
 - **incident_events:** incidente, autor, tipo de evento, estado anterior/novo quando aplicável, descrição e horário. Permite reconstruir a linha do tempo.
-- **auth_sessions:** identificador da sessão/refresh token armazenado como hash, usuário, expiração, estado de revogação e timestamps. O token original não é persistido.
 
-Chaves estrangeiras e restrições de unicidade protegerão a integridade. Índices serão escolhidos para consultas operacionais frequentes, como estado, severidade, prioridade e data de criação. Exclusões em cascata não serão usadas para apagar histórico de eventos. O schema será alterado por migrations Alembic; a aplicação não criará tabelas automaticamente ao iniciar.
+`AuthSession.user` associa uma sessão ao usuário; `AuthSession.refresh_tokens` e `AuthRefreshToken.session` representam a relação sessão/tokens. A coleção de tokens usa `delete-orphan` no ORM, em consonância com a exclusão em cascata no banco. O token original não é armazenado.
+
+A Etapa 1 da Entrega 3 implementa `users`, `auth_sessions` e `auth_refresh_tokens` na migration `0002_users_auth`, posterior à baseline `0001_empty_baseline`. As tabelas são criadas e revertidas por Alembic; a aplicação não cria schema implicitamente ao iniciar. As migrations e constraints foram verificadas em PostgreSQL 16 isolado, incluindo downgrade para a baseline e novo upgrade. Os testes exercitam a metadata, schemas e ciclo da migration.
+
+Esta entrega fornece somente o schema e os schemas Pydantic iniciais de Users. Hash Argon2id, login/logout, emissão/validação JWT, rotação de refresh token, autorização e provisionamento de administrador continuam nas próximas etapas.
 
 ## Segurança e autenticação
 

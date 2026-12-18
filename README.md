@@ -33,7 +33,7 @@ support requests, incidents, and infrastructure assets.
 
 ## Project Status
 
-Backend foundation implemented: FastAPI application, validated environment configuration, PostgreSQL connectivity, SQLAlchemy session management, and Alembic migration infrastructure. Business data models, authentication, and incident workflows are planned for later deliveries.
+Backend foundation implemented: FastAPI application, validated environment configuration, PostgreSQL connectivity, SQLAlchemy session management, and Alembic migration infrastructure. The initial Users/Auth persistence schema is implemented in migration `0002_users_auth`; authentication flows and incident workflows remain planned.
 
 ## Backend local development
 
@@ -66,9 +66,10 @@ alembic upgrade head
 alembic current
 ```
 
-The initial Alembic revision is intentionally empty because the first business
-model belongs to a later delivery. It records a version baseline without
-creating speculative application tables.
+The initial Alembic revision is intentionally empty and records a version
+baseline. Migration `0002_users_auth` creates the initial `users`,
+`auth_sessions`, and `auth_refresh_tokens` tables. Authentication endpoints,
+password hashing, and token handling are not implemented yet.
 
 Health endpoints:
 

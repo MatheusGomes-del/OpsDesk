@@ -52,7 +52,19 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Dependência:** Entrega 2.
 
-**Escopo:** usuários, hash Argon2id, autenticação, access JWT, refresh token rotativo, logout e autorização inicial.
+**Escopo da entrega:** usuários, autenticação, tokens e autorização. O trabalho será concluído em etapas para manter o schema revisável antes dos fluxos de autenticação.
+
+### Etapa 1 — Models e schema inicial — Concluída
+
+**Implementado:** Models `User`, `AuthSession` e `AuthRefreshToken`, schemas Pydantic iniciais de Users, metadata declarativa e migration `0002_users_auth`.
+
+**Validação:** imports e mappers; metadata, constraints, índices, relacionamentos e defaults; SQL offline; ciclo PostgreSQL 16 de upgrade para head, downgrade para `0001_empty_baseline` e novo upgrade; testes automatizados e verificações de compilação/diff.
+
+### Etapa 2 — Fluxos de Users e Auth — Próxima
+
+**Escopo:** hash Argon2id, provisionamento controlado, login, access JWT, refresh rotativo, logout e autorização inicial.
+
+**Limites:** a Etapa 1 não implementa hash de senha, endpoints, emissão/validação de tokens, rotação, autorização nem provisionamento do administrador.
 
 **Aceitação:**
 
