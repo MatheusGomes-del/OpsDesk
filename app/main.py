@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_validation_error(
         request: Request, exception: RequestValidationError
     ) -> JSONResponse:
-        if request.url.path == "/api/v1/auth/login":
+        if request.url.path in {"/api/v1/auth/login", "/api/v1/auth/refresh"}:
             return JSONResponse(
                 status_code=422,
                 content={"detail": "Invalid login request"},

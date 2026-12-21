@@ -113,11 +113,11 @@ def test_login_rehashes_conditionally_emits_then_commits_before_return(
             return UpdateResult()
 
         def add(self, instance: object) -> None:
-            self.events.append("add-session")
+            self.events.append("add-session" if not self.added else "add-refresh")
             self.added.append(instance)
 
         async def flush(self) -> None:
-            self.events.append("flush-session")
+            self.events.append("flush-session" if len(self.added) == 1 else "flush-refresh")
             self.added[-1].id = uuid4()
 
         async def commit(self) -> None:
@@ -133,7 +133,7 @@ def test_login_rehashes_conditionally_emits_then_commits_before_return(
     issue_token = service.issue_access_token
 
     def record_issue(user_id: object, session_id: object, *, settings: Settings) -> str:
-        assert db.events[-1] == "flush-session"
+        assert db.events[-1] == "flush-refresh"
         db.events.append("issue-token")
         return issue_token(user_id, session_id, settings=settings)
 
@@ -152,15 +152,19 @@ def test_login_rehashes_conditionally_emits_then_commits_before_return(
         "conditional-rehash",
         "add-session",
         "flush-session",
+        "add-refresh",
+        "flush-refresh",
         "issue-token",
         "commit",
     ]
     assert "users.password_hash" in str(db.update_statement)
-    assert len(db.added) == 1
+    assert len(db.added) == 2
     claims = validate_access_token(result.access_token, settings=settings)
     assert claims["sub"] == str(user.id)
     assert claims["sid"] == str(db.added[0].id)
     assert result.expires_in == 900
+    assert len(result.refresh_token) >= 43
+    assert result.refresh_expires_in == 7 * 24 * 60 * 60
 
 
 @pytest.mark.parametrize("failure", ["issue", "commit"])

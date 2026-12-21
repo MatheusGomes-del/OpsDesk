@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from uuid import UUID
 
@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings
 from app.main import create_app
-from app.modules.auth.models import AuthSession
+from app.modules.auth.models import AuthRefreshToken, AuthSession
 from app.modules.auth.passwords import password_service_from_settings
+from app.modules.auth.refresh import hash_refresh_token
 from app.modules.auth.tokens import validate_access_token
 from app.modules.users.models import User
 
@@ -124,9 +125,12 @@ def test_login_creates_session_and_issues_access_token(
                 "id", "name", "email", "role", "is_active", "created_at"
             }
             assert "password_hash" not in response.text
-            assert "refresh_token" not in body
+            assert "refresh_token" in body
             assert settings.jwt_secret not in response.text
             issued_token = body["access_token"]
+            issued_refresh_token = body["refresh_token"]
+            assert len(issued_refresh_token) >= 43
+            assert body["refresh_expires_in"] == 7 * 24 * 60 * 60
 
             claims = validate_access_token(body["access_token"], settings=settings)
             assert claims["sub"] == str(active_user.id)
@@ -138,6 +142,16 @@ def test_login_creates_session_and_issues_access_token(
                 )
             assert persisted_session is not None
             assert persisted_session.user_id == active_user.id
+            async with session_factory() as db:
+                persisted_refresh = await db.scalar(
+                    select(AuthRefreshToken).where(
+                        AuthRefreshToken.token_hash == hash_refresh_token(issued_refresh_token)
+                    )
+                )
+            assert persisted_refresh is not None
+            assert persisted_refresh.session_id == session_id
+            assert persisted_refresh.token_hash != issued_refresh_token
+            assert persisted_refresh.expires_at - persisted_refresh.issued_at == timedelta(days=7)
             assert await session_count() == 1
 
             me = await client.get(
@@ -410,6 +424,7 @@ def test_login_creates_session_and_issues_access_token(
         assert bad_password not in caplog.text
         assert valid_hash not in caplog.text
         assert issued_token not in caplog.text
+        assert issued_refresh_token not in caplog.text
         assert JWT_SECRET not in caplog.text
 
     try:

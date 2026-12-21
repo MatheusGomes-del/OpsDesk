@@ -76,13 +76,15 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Subetapa de login — Concluída:** `POST /api/v1/auth/login` verifica credenciais com Argon2id, atualiza hash obsoleto com condição concorrente, persiste `AuthSession` e retorna access JWT HS256 Bearer com duração e dados públicos do usuário. Erros de credencial são genéricos, validação de request não reflete senha e o token só é retornado após commit. Testes PostgreSQL verificam sessão, claims, `/auth/me`, credenciais inválidas, rehash e falha de persistência.
 
-**Limites ainda pendentes:** emissão/rotação de refresh, logout, autorização por papéis e provisionamento do administrador.
+**Subetapa de refresh rotativo — Implementada e validada:** login entrega o refresh inicial; `POST /api/v1/auth/refresh` troca token opaco de uso único por par novo. A tabela existente persiste apenas SHA-256, com expiração de sete dias e associação à `AuthSession`. Reuso revoga sessão e cadeia. PostgreSQL real valida fluxo positivo, estados inválidos, falhas de INSERT/commit/emissão, erro operacional de consulta e duas chamadas concorrentes; no caso concorrente, uma rotação responde sucesso e a segunda detecta reuso e revoga a família inteira, inclusive a sessão da primeira resposta.
+
+**Limites ainda pendentes:** logout, autorização por papéis, provisionamento do administrador e decisão final de transporte para cliente web. Hoje os tokens são devolvidos em JSON; cliente web deverá adotar cookies `HttpOnly`, `Secure` e `SameSite` com proteção CSRF e avaliar impacto de XSS antes de produção.
 
 **Aceitação:**
 
-- Login válido emite tokens; credencial inválida recebe resposta genérica.
+- Login válido emite access e refresh; credencial inválida recebe resposta genérica.
 - Tokens expirados, adulterados, com algoritmo ou claims inválidos são rejeitados.
-- Refresh rotaciona o token e invalida o anterior; logout impede reutilização.
+- Refresh rotaciona o token e invalida o anterior; reutilização revoga a sessão e a família de refresh tokens.
 - Usuário desabilitado e sessão revogada não autenticam nem renovam.
 - Testes cobrem limites de acesso e falhas de autenticação.
 - Logs não contêm senhas, hashes, tokens ou cabeçalhos de autorização.

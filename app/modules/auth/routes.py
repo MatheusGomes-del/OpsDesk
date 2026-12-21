@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.db.session import get_db_session
 from app.modules.auth.dependencies import AuthenticatedIdentity, get_authenticated_identity
-from app.modules.auth.schemas import LoginRequest, LoginResponse
+from app.modules.auth.refresh import InvalidRefreshCredentials, rotate_refresh_token
+from app.modules.auth.schemas import LoginRequest, LoginResponse, RefreshRequest, RefreshResponse
 from app.modules.auth.service import InvalidCredentials, login_with_password
 from app.modules.users.schemas import UserRead
 
@@ -36,8 +37,38 @@ async def login(
 
     return LoginResponse(
         access_token=result.access_token,
+        refresh_token=result.refresh_token,
         expires_in=result.expires_in,
+        refresh_expires_in=result.refresh_expires_in,
         user=UserRead.model_validate(result.user),
+    )
+
+
+@router.post("/refresh", response_model=RefreshResponse)
+async def refresh(
+    credentials: RefreshRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> RefreshResponse:
+    settings: Settings = request.app.state.settings
+    try:
+        result = await rotate_refresh_token(
+            db,
+            credentials.refresh_token,
+            settings=settings,
+        )
+    except InvalidRefreshCredentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+
+    return RefreshResponse(
+        access_token=result.access_token,
+        refresh_token=result.refresh_token,
+        expires_in=result.expires_in,
+        refresh_expires_in=result.refresh_expires_in,
     )
 
 

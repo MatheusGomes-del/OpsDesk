@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.modules.auth.models import AuthSession
 from app.modules.auth.passwords import password_service_from_settings
+from app.modules.auth.refresh import create_refresh_token
 from app.modules.auth.tokens import issue_access_token
 from app.modules.users.models import User
 
@@ -17,7 +18,9 @@ class InvalidCredentials(ValueError):
 @dataclass(frozen=True)
 class LoginResult:
     access_token: str
+    refresh_token: str
     expires_in: int
+    refresh_expires_in: int
     user: User
 
 
@@ -53,6 +56,9 @@ async def login_with_password(
         auth_session = AuthSession(user_id=user.id)
         db.add(auth_session)
         await db.flush()
+        refresh_token, refresh_record = create_refresh_token(auth_session.id)
+        db.add(refresh_record)
+        await db.flush()
         expires_in = settings.jwt_access_token_minutes * 60
         access_token = issue_access_token(user.id, auth_session.id, settings=settings)
         await db.commit()
@@ -64,4 +70,10 @@ async def login_with_password(
             pass
         raise
 
-    return LoginResult(access_token=access_token, expires_in=expires_in, user=user)
+    return LoginResult(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        expires_in=expires_in,
+        refresh_expires_in=7 * 24 * 60 * 60,
+        user=user,
+    )
