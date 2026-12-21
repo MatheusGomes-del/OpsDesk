@@ -72,7 +72,9 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Subetapa JWT — Concluída:** adicionada emissão e validação criptográfica/estrutural de access JWT HS256 com PyJWT 2.15.1. O token tem claims `sub`, `iss`, `aud`, `iat`, `exp`, `jti` e `sid`; validade configurável com padrão de 15 minutos. Chave externa obrigatória de pelo menos 256 bits. Testes cobrem claims, algoritmo, assinatura, expiração e configuração. Isso não conclui os fluxos de login/refresh/logout/autorização.
 
-**Limites ainda pendentes:** não há endpoints, fluxo completo de login, rotação de refresh, logout, consulta de usuário/sessão no PostgreSQL, autorização ou provisionamento do administrador.
+**Subetapa de autenticação com estado persistido — Concluída:** a dependência FastAPI valida Bearer JWT, busca usuário ativo e sessão não revogada no PostgreSQL e confirma a associação `sub`/`sid` numa consulta assíncrona. `GET /api/v1/auth/me` retorna `UserRead`; credenciais rejeitadas recebem 401 genérico. Testes unitários e de integração exercitam falhas de identidade e indisponibilidade do banco.
+
+**Limites ainda pendentes:** não há fluxo completo de login, emissão/rotação de refresh, logout, autorização por papéis ou provisionamento do administrador.
 
 **Aceitação:**
 

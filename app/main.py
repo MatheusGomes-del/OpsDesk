@@ -17,6 +17,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await application.state.db_engine.dispose()
 
     application = FastAPI(title=application_settings.app_name, lifespan=lifespan)
+    application.state.settings = application_settings
     application.state.db_engine = create_db_engine(application_settings)
     application.state.db_session_factory = async_sessionmaker(
         application.state.db_engine,
