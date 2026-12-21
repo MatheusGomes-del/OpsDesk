@@ -70,3 +70,25 @@ def test_user_schemas_validate_and_do_not_expose_input_password_in_repr() -> Non
     assert user.role == "user"
     assert UserStatusUpdate(is_active=False).is_active is False
     assert UserRead.model_config["from_attributes"] is True
+    assert "password_hash" not in UserRead.model_fields
+
+
+def test_user_persistence_field_is_hash_only() -> None:
+    from app.core.config import Settings
+    from app.modules.auth.passwords import PasswordService
+
+    service = PasswordService(
+        Settings(
+            app_env="test",
+            database_url="postgresql+psycopg://opsdesk:example@localhost/opsdesk",
+        )
+    )
+    password = "synthetic-test-password"
+    user = User(
+        name="Test User",
+        email="test@example.com",
+        password_hash=service.hash_password(password),
+    )
+
+    assert user.password_hash != password
+    assert user.password_hash.startswith("$argon2id$")

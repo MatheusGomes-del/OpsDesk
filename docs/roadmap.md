@@ -60,15 +60,20 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Validação:** imports e mappers; metadata, constraints, índices, relacionamentos e defaults; SQL offline; ciclo PostgreSQL 16 de upgrade para head, downgrade para `0001_empty_baseline` e novo upgrade; testes automatizados e verificações de compilação/diff.
 
-### Etapa 2 — Fluxos de Users e Auth — Próxima
+### Etapa 2 — Argon2id e benchmark — Concluída
 
-**Escopo:** hash Argon2id, provisionamento controlado, login, access JWT, refresh rotativo, logout e autorização inicial.
+**Implementado:** biblioteca `argon2-cffi`, benchmark reproduzível com entrada sintética, serviço isolado de hash/verificação/recalibração, configuração validada e testes funcionais. Defaults calibrados localmente: 32.768 KiB, tempo 2, paralelismo 1, hash 32 bytes e salt 16 bytes. Resultados e metodologia estão no ADR-005 em `decisions.md`.
 
-**Limites:** a Etapa 1 não implementa hash de senha, endpoints, emissão/validação de tokens, rotação, autorização nem provisionamento do administrador.
+**Validação:** benchmark executado no ambiente local com 6 combinações, aquecimento e 10 repetições. A suíte completa passou com **34 testes aprovados, nenhum falho ou ignorado**, incluindo `test_postgres_users_auth_migration_lifecycle` em PostgreSQL 16 temporário, isolado e sem volume persistente. Os doubles de dependência nos testes de health usam provedores assíncronos para evitar bloqueio de threadpool no `ASGITransport` deste ambiente.
+
+### Etapa 3 — Fluxos de Users e Auth — Próxima
+
+**Escopo:** provisionamento controlado, login, access JWT, refresh rotativo, logout e autorização inicial.
+
+**Limites:** esta etapa não cria endpoints nem implementa emissão/validação de tokens, rotação, autorização ou provisionamento do administrador.
 
 **Aceitação:**
 
-- Senhas nunca são persistidas em claro.
 - Login válido emite tokens; credencial inválida recebe resposta genérica.
 - Tokens expirados, adulterados, com algoritmo ou claims inválidos são rejeitados.
 - Refresh rotaciona o token e invalida o anterior; logout impede reutilização.

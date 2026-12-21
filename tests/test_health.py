@@ -44,7 +44,10 @@ async def test_health_endpoints_return_success(
             database_url="postgresql+psycopg://test:test@localhost:5432/test",
         )
     )
-    application.dependency_overrides[get_db_engine] = lambda: HealthyEngine()
+    async def provide_healthy_engine() -> HealthyEngine:
+        return HealthyEngine()
+
+    application.dependency_overrides[get_db_engine] = provide_healthy_engine
     async with AsyncClient(
         transport=ASGITransport(app=application),
         base_url="http://test",
@@ -92,7 +95,10 @@ async def test_readiness_hides_database_connection_error() -> None:
             database_url="postgresql+psycopg://test:test@localhost:5432/test",
         )
     )
-    application.dependency_overrides[get_db_engine] = lambda: UnavailableEngine()
+    async def provide_unavailable_engine() -> UnavailableEngine:
+        return UnavailableEngine()
+
+    application.dependency_overrides[get_db_engine] = provide_unavailable_engine
     async with AsyncClient(
         transport=ASGITransport(app=application),
         base_url="http://test",

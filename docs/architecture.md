@@ -93,7 +93,11 @@ Esta entrega fornece somente o schema e os schemas Pydantic iniciais de Users. H
 
 ### Senhas
 
-Senhas serão armazenadas somente como hash **Argon2id**, nunca em texto claro ou em formato reversível. Parâmetros serão calibrados e configuráveis conforme o ambiente. A validação limitará o tamanho aceito. Respostas de autenticação não revelarão se uma conta existe. Rate limiting no login é requisito antes de exposição pública.
+Senhas são processadas por `app.modules.auth.passwords.PasswordService` e armazenadas somente como hash **Argon2id**, nunca em texto claro ou em formato reversível. A biblioteca é `argon2-cffi`; o serviço usa geração de salt e verificação da biblioteca, trata entradas malformadas como falha genérica e oferece hash substituto após validação bem-sucedida quando `check_needs_rehash` identificar parâmetros antigos. A senha é limitada a 1–1024 caracteres. O hash permanece campo interno de persistência e não faz parte de `UserRead`.
+
+Defaults calibrados localmente: `memory_cost=32768 KiB`, `time_cost=2`, `parallelism=1`, `hash_length=32` bytes e `salt_len=16` bytes. Todos são sobrescrevíveis por variáveis `OPSDESK_PASSWORD_HASH_*`, validadas na configuração (memória 8192–262144 KiB; tempo 1–6; paralelismo 1–4; hash 16–64 bytes; salt 16–32 bytes). A memória de Argon2 é por operação: com 32 MiB e N verificações simultâneas, reservar aproximadamente N × 32 MiB para o trabalho de hashing, além da memória da aplicação. O serviço não implementa limitação de concorrência; o rate limiting de login continua requisito antes de exposição pública.
+
+O benchmark reproduzível está em `scripts/benchmark_argon2id.py` e é executado fora do pytest. Ele usa entrada sintética, mede hash e verify após aquecimento, registra mediana/p95 e ambiente, e não imprime hash ou senha. O relatório JSON fica no caminho passado por `--output`; a metodologia e os resultados medidos estão registrados no ADR-005 em `decisions.md`.
 
 ### JWT e sessões
 

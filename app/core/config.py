@@ -10,6 +10,11 @@ class Settings(BaseSettings):
     app_name: str = "OpsDesk"
     database_url: PostgresDsn
     db_pool_recycle: int = Field(default=1800, ge=1)
+    password_hash_memory_cost_kib: int = Field(default=32768, ge=8192, le=262144)
+    password_hash_time_cost: int = Field(default=2, ge=1, le=6)
+    password_hash_parallelism: int = Field(default=1, ge=1, le=4)
+    password_hash_length: int = Field(default=32, ge=16, le=64)
+    password_hash_salt_length: int = Field(default=16, ge=16, le=32)
 
     @field_validator("database_url")
     @classmethod

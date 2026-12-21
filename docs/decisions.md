@@ -49,13 +49,32 @@ Este registro documenta decisões aprovadas para orientar a implementação. Dec
 
 **Estado:** Aprovada.
 
-**Decisão:** armazenar apenas hash Argon2id, com parâmetros calibráveis por ambiente; nunca guardar senha em texto claro ou forma reversível.
+**Decisão:** armazenar apenas hash Argon2id via `argon2-cffi` (25.1.0 no ambiente de calibração), com parâmetros configuráveis por ambiente. Defaults calibrados localmente: memória 32.768 KiB, tempo 2, paralelismo 1, hash 32 bytes e salt aleatório 16 bytes. Nunca guardar senha em texto claro ou forma reversível.
 
-**Justificativa:** Argon2id é uma função de derivação de senha resistente a ataques offline e permite calibrar custo de memória e processamento.
+**Justificativa:** Argon2id é uma função de derivação de senha resistente a ataques offline e permite calibrar custo de memória e processamento. `argon2-cffi` foi escolhido por oferecer API de alto nível `PasswordHasher`, seleção explícita de `Type.ID`, geração/verificação e `check_needs_rehash`; a linha 23.1+ inclui essas APIs e a versão 25.1.0 foi executada com Python 3.12.3. A biblioteca mantém bindings nativos em pacote separado, instalados junto como dependência transitiva. A documentação da versão 25.1.0 confirma o uso de Argon2id pela API e a detecção de rehash [API oficial](https://argon2-cffi.readthedocs.io/en/25.1.0/api.html), [guia oficial](https://argon2-cffi.readthedocs.io/en/25.1.0/howto.html).
 
 **Alternativas consideradas:** texto claro, criptografia reversível ou hash rápido genérico. Descartadas porque não oferecem proteção adequada para armazenamento de senhas.
 
-**Pendente relacionado:** definir parâmetros calibrados e limites operacionais após selecionar a biblioteca e medir no ambiente alvo.
+**Justificativa da calibração:** no ambiente local (Python 3.12.3, Linux x86_64, Intel Core i5-8265U, 8 CPUs lógicas), 32 MiB/t=2/p=1 mediu mediana de 68,7 ms para hash e 69,2 ms para verify; o RSS de pico cresceu cerca de 31,8 MiB. 19 MiB mediu 32,6/32,3 ms com cerca de 18,9 MiB; 64 MiB mediu 147,7/147,6 ms com cerca de 64 MiB.
+
+Para 32 MiB, p=2 reduziu a mediana isolada para 40,1 ms (hash) e 40,8 ms (verify), aproximadamente 42% abaixo de p=1. O custo de memória por operação permaneceu próximo de 32 MiB: os deltas de RSS medidos foram 32.608 KiB (p=1) e 32.868 KiB (p=2); a pequena diferença de 260 KiB não representa uma diferença material de memória do algoritmo. `parallelism` define lanes de processamento internos, não dobra o `memory_cost` total. O benchmark mediu latência e RSS, mas não mediu CPU-seconds nem carga concorrente: não atribuí um consumo numérico de CPU. p=2 pode usar mais paralelismo de CPU por operação e reduzir a latência quando há núcleos disponíveis. Com várias requisições simultâneas, isso pode aumentar disputa/oversubscription e piorar a latência de cauda; a memória continua aproximadamente N × 32 MiB para N operações simultâneas em ambos os perfis. Mantive p=1 para deixar capacidade de CPU disponível a outras requisições e evitar pagar esse custo sem requisito de latência ou benchmark concorrente que demonstre benefício. p=2 pode ser melhor em um host com folga de CPU, baixa concorrência e prioridade explícita para menor latência de autenticação, após teste de carga com o limite de workers e memória do deployment.
+
+Os valores são baseline de laboratório e devem ser reavaliados sob carga e no hardware de produção. Nenhum benchmark concorrente foi executado nesta entrega.
+
+**Limites operacionais:** memória configurável entre 8 e 262.144 KiB; tempo entre 1 e 6; paralelismo entre 1 e 4; hash de 16 a 64 bytes; salt de 16 a 32 bytes. O orçamento aproximado de memória concorrente é `requisições simultâneas de hash × memory_cost`; não há semáforo/rate limiting nesta etapa, então deployment deve dimensionar concorrência e memória e a etapa de login deverá adicionar proteção contra abuso.
+
+**Benchmark reproduzível:** `.venv/bin/python scripts/benchmark_argon2id.py --memory-kib 19456 32768 65536 --time-cost 2 --parallelism 1 2 --repetitions 10 --warmups 2 --output /tmp/opsdesk-argon2-benchmark.json`. Cada combinação roda em subprocesso próprio. Medição coletada em 2026-12-20; tempos em ms, RSS como incremento aproximado do pico residente do processo sobre o high-water mark anterior ao aquecimento. p95 usa interpolação linear.
+
+| Memória KiB | t | p | Hash mediana / p95 | Verify mediana / p95 | Aumento de RSS de pico |
+|---:|---:|---:|---:|---:|---:|
+| 19.456 | 2 | 1 | 32,6 / 36,3 | 32,3 / 35,5 | 19.392 KiB |
+| 19.456 | 2 | 2 | 21,0 / 22,3 | 20,9 / 22,7 | 19.420 KiB |
+| 32.768 | 2 | 1 | 68,7 / 75,9 | 69,2 / 73,8 | 32.608 KiB |
+| 32.768 | 2 | 2 | 40,1 / 45,5 | 40,8 / 44,8 | 32.868 KiB |
+| 65.536 | 2 | 1 | 147,7 / 168,6 | 147,6 / 160,6 | 65.484 KiB |
+| 65.536 | 2 | 2 | 84,6 / 106,1 | 85,5 / 113,8 | 65.640 KiB |
+
+Foram feitas 2 operações de aquecimento e 10 amostras por combinação. A medição de RSS é o high-water mark de `getrusage(RUSAGE_SELF)` num processo Python dedicado por cenário, comparado com a marca antes do aquecimento. Isso inclui o baseline/interpreter e comportamento do allocator; não é medida exata da alocação interna de Argon2. Os valores ajudam a dimensionar, mas não substituem teste concorrente com limites reais do container.
 
 ## ADR-006 — JWT curto com refresh rotativo e sessão revogável
 
