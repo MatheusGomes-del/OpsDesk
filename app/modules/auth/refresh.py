@@ -61,20 +61,33 @@ async def rotate_refresh_token(
     """Atomically consume one refresh token and issue its replacement."""
     current = now or datetime.now(timezone.utc)
     token_hash = hash_refresh_token(token)
-    stored = await db.scalar(
-        select(AuthRefreshToken)
-        .where(AuthRefreshToken.token_hash == token_hash)
-        .with_for_update()
+    # Discover the owning session without locking the refresh row. All auth
+    # mutations acquire locks in the same order: session, then refresh token.
+    discovered = await db.scalar(
+        select(AuthRefreshToken.session_id).where(
+            AuthRefreshToken.token_hash == token_hash
+        )
     )
-    if stored is None:
+    if discovered is None:
         raise InvalidRefreshCredentials
 
     session = await db.scalar(
         select(AuthSession)
-        .where(AuthSession.id == stored.session_id)
+        .where(AuthSession.id == discovered)
         .with_for_update()
     )
     if session is None:
+        raise InvalidRefreshCredentials
+
+    stored = await db.scalar(
+        select(AuthRefreshToken)
+        .where(
+            AuthRefreshToken.token_hash == token_hash,
+            AuthRefreshToken.session_id == session.id,
+        )
+        .with_for_update()
+    )
+    if stored is None:
         raise InvalidRefreshCredentials
 
     # A consumed token identifies its own session, so this is safe evidence of

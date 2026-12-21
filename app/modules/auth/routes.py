@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.session import get_db_session
 from app.modules.auth.dependencies import AuthenticatedIdentity, get_authenticated_identity
+from app.modules.auth.logout import InvalidLogoutSession, revoke_authenticated_session
 from app.modules.auth.refresh import InvalidRefreshCredentials, rotate_refresh_token
 from app.modules.auth.schemas import LoginRequest, LoginResponse, RefreshRequest, RefreshResponse
 from app.modules.auth.service import InvalidCredentials, login_with_password
@@ -77,3 +78,23 @@ async def read_authenticated_user(
     identity: Annotated[AuthenticatedIdentity, Depends(get_authenticated_identity)],
 ) -> UserRead:
     return UserRead.model_validate(identity.user)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    identity: Annotated[AuthenticatedIdentity, Depends(get_authenticated_identity)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Response:
+    try:
+        await revoke_authenticated_session(
+            db,
+            user_id=identity.user.id,
+            session_id=identity.session_id,
+        )
+    except InvalidLogoutSession:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

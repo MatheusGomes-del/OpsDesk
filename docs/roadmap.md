@@ -78,7 +78,9 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Subetapa de refresh rotativo — Implementada e validada:** login entrega o refresh inicial; `POST /api/v1/auth/refresh` troca token opaco de uso único por par novo. A tabela existente persiste apenas SHA-256, com expiração de sete dias e associação à `AuthSession`. Reuso revoga sessão e cadeia. PostgreSQL real valida fluxo positivo, estados inválidos, falhas de INSERT/commit/emissão, erro operacional de consulta e duas chamadas concorrentes; no caso concorrente, uma rotação responde sucesso e a segunda detecta reuso e revoga a família inteira, inclusive a sessão da primeira resposta.
 
-**Limites ainda pendentes:** logout, autorização por papéis, provisionamento do administrador e decisão final de transporte para cliente web. Hoje os tokens são devolvidos em JSON; cliente web deverá adotar cookies `HttpOnly`, `Secure` e `SameSite` com proteção CSRF e avaliar impacto de XSS antes de produção.
+**Subetapa de logout — Implementada e validada:** `POST /api/v1/auth/logout` usa identidade e sessão da dependência existente, retorna 204 após revogar sessão e refresh tokens na mesma transação. Locks seguem a ordem sessão → tokens, igual ao refresh. PostgreSQL real valida logout repetido, falhas de UPDATE/commit, dois logouts simultâneos e as duas ordens de corrida entre refresh e logout. O commit de logout invalida access tokens emitidos anteriormente.
+
+**Limites ainda pendentes:** autorização por papéis, provisionamento do administrador e decisão final de transporte para cliente web. Hoje os tokens são devolvidos em JSON; cliente web deverá adotar cookies `HttpOnly`, `Secure` e `SameSite` com proteção CSRF e avaliar impacto de XSS antes de produção.
 
 **Aceitação:**
 
