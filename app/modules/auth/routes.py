@@ -1,11 +1,44 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
+from app.db.session import get_db_session
 from app.modules.auth.dependencies import AuthenticatedIdentity, get_authenticated_identity
+from app.modules.auth.schemas import LoginRequest, LoginResponse
+from app.modules.auth.service import InvalidCredentials, login_with_password
 from app.modules.users.schemas import UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/login", response_model=LoginResponse)
+async def login(
+    credentials: LoginRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> LoginResponse:
+    settings: Settings = request.app.state.settings
+    try:
+        result = await login_with_password(
+            db,
+            email=credentials.email,
+            password=credentials.password,
+            settings=settings,
+        )
+    except InvalidCredentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+
+    return LoginResponse(
+        access_token=result.access_token,
+        expires_in=result.expires_in,
+        user=UserRead.model_validate(result.user),
+    )
 
 
 @router.get("/me", response_model=UserRead)

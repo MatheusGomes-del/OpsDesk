@@ -74,7 +74,9 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Subetapa de autenticação com estado persistido — Concluída:** a dependência FastAPI valida Bearer JWT, busca usuário ativo e sessão não revogada no PostgreSQL e confirma a associação `sub`/`sid` numa consulta assíncrona. `GET /api/v1/auth/me` retorna `UserRead`; credenciais rejeitadas recebem 401 genérico. Testes unitários e de integração exercitam falhas de identidade e indisponibilidade do banco.
 
-**Limites ainda pendentes:** não há fluxo completo de login, emissão/rotação de refresh, logout, autorização por papéis ou provisionamento do administrador.
+**Subetapa de login — Concluída:** `POST /api/v1/auth/login` verifica credenciais com Argon2id, atualiza hash obsoleto com condição concorrente, persiste `AuthSession` e retorna access JWT HS256 Bearer com duração e dados públicos do usuário. Erros de credencial são genéricos, validação de request não reflete senha e o token só é retornado após commit. Testes PostgreSQL verificam sessão, claims, `/auth/me`, credenciais inválidas, rehash e falha de persistência.
+
+**Limites ainda pendentes:** emissão/rotação de refresh, logout, autorização por papéis e provisionamento do administrador.
 
 **Aceitação:**
 
