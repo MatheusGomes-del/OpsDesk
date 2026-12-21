@@ -226,7 +226,15 @@ def test_postgres_users_auth_migration_lifecycle() -> None:
         assert_delivery3_schema(TEST_DATABASE_URL)
         assert_database_enforces_users_auth_constraints(TEST_DATABASE_URL)
 
-        app = create_app(Settings(app_env="test", database_url=TEST_DATABASE_URL))
+        app = create_app(
+            Settings(
+                app_env="test",
+                database_url=TEST_DATABASE_URL,
+                jwt_secret="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                jwt_issuer="opsdesk-test",
+                jwt_audience="opsdesk-api-test",
+            )
+        )
 
         async def verify_application_database_access() -> None:
             async with AsyncClient(

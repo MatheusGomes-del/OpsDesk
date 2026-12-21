@@ -66,11 +66,13 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Validação:** benchmark executado no ambiente local com 6 combinações, aquecimento e 10 repetições. A suíte completa passou com **34 testes aprovados, nenhum falho ou ignorado**, incluindo `test_postgres_users_auth_migration_lifecycle` em PostgreSQL 16 temporário, isolado e sem volume persistente. Os doubles de dependência nos testes de health usam provedores assíncronos para evitar bloqueio de threadpool no `ASGITransport` deste ambiente.
 
-### Etapa 3 — Fluxos de Users e Auth — Próxima
+### Etapa 3 — Fluxos de Users e Auth — Em andamento
 
-**Escopo:** provisionamento controlado, login, access JWT, refresh rotativo, logout e autorização inicial.
+**Escopo global:** provisionamento controlado, login, access JWT, refresh rotativo, logout e autorização inicial.
 
-**Limites:** esta etapa não cria endpoints nem implementa emissão/validação de tokens, rotação, autorização ou provisionamento do administrador.
+**Subetapa JWT — Concluída:** adicionada emissão e validação criptográfica/estrutural de access JWT HS256 com PyJWT 2.15.1. O token tem claims `sub`, `iss`, `aud`, `iat`, `exp`, `jti` e `sid`; validade configurável com padrão de 15 minutos. Chave externa obrigatória de pelo menos 256 bits. Testes cobrem claims, algoritmo, assinatura, expiração e configuração. Isso não conclui os fluxos de login/refresh/logout/autorização.
+
+**Limites ainda pendentes:** não há endpoints, fluxo completo de login, rotação de refresh, logout, consulta de usuário/sessão no PostgreSQL, autorização ou provisionamento do administrador.
 
 **Aceitação:**
 

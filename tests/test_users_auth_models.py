@@ -81,6 +81,9 @@ def test_user_persistence_field_is_hash_only() -> None:
         Settings(
             app_env="test",
             database_url="postgresql+psycopg://opsdesk:example@localhost/opsdesk",
+            jwt_secret="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            jwt_issuer="opsdesk-test",
+            jwt_audience="opsdesk-api-test",
         )
     )
     password = "synthetic-test-password"

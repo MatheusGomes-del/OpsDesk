@@ -52,6 +52,17 @@ accepts `development`, `test`, or `production`. Configuration is validated
 when the application starts. `.env` is local configuration and must not be
 committed; `.env.example` contains only fictitious defaults.
 
+JWT configuration requires `OPSDESK_JWT_SECRET`, `OPSDESK_JWT_ISSUER`, and
+`OPSDESK_JWT_AUDIENCE`. Generate a local 256-bit secret with:
+
+```bash
+python -c 'import secrets; print(secrets.token_urlsafe(32))'
+```
+
+Put the generated value in your untracked `.env`. The algorithm is restricted
+to HS256, and access tokens last 15 minutes by default. See
+[architecture](docs/architecture.md) for claims, validation, and limitations.
+
 PostgreSQL is configured with `OPSDESK_DATABASE_URL`, using the
 `postgresql+psycopg://` scheme. `OPSDESK_DB_POOL_RECYCLE` sets the SQLAlchemy
 connection lifetime in seconds (default: `1800`); set it below the database or
@@ -68,8 +79,9 @@ alembic current
 
 The initial Alembic revision is intentionally empty and records a version
 baseline. Migration `0002_users_auth` creates the initial `users`,
-`auth_sessions`, and `auth_refresh_tokens` tables. Authentication endpoints,
-password hashing, and token handling are not implemented yet.
+`auth_sessions`, and `auth_refresh_tokens` tables. Argon2id password hashing
+and isolated access JWT issuance/validation are implemented. Authentication
+endpoints and complete login/refresh/logout flows remain pending.
 
 Health endpoints:
 

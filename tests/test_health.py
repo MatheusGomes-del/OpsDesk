@@ -7,6 +7,12 @@ from app.core.config import Settings
 from app.db.session import get_db_engine
 from app.main import create_app
 
+JWT_TEST_SETTINGS = {
+    "jwt_secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "jwt_issuer": "opsdesk-test",
+    "jwt_audience": "opsdesk-api-test",
+}
+
 
 @pytest.fixture
 def anyio_backend() -> str:
@@ -42,6 +48,7 @@ async def test_health_endpoints_return_success(
         Settings(
             app_env="test",
             database_url="postgresql+psycopg://test:test@localhost:5432/test",
+            **JWT_TEST_SETTINGS,
         )
     )
     async def provide_healthy_engine() -> HealthyEngine:
@@ -65,6 +72,7 @@ async def test_health_endpoints_are_versioned(path: str) -> None:
         Settings(
             app_env="test",
             database_url="postgresql+psycopg://test:test@localhost:5432/test",
+            **JWT_TEST_SETTINGS,
         )
     )
     async with AsyncClient(
@@ -93,6 +101,7 @@ async def test_readiness_hides_database_connection_error() -> None:
         Settings(
             app_env="test",
             database_url="postgresql+psycopg://test:test@localhost:5432/test",
+            **JWT_TEST_SETTINGS,
         )
     )
     async def provide_unavailable_engine() -> UnavailableEngine:
@@ -113,6 +122,7 @@ def test_settings_accept_valid_environment() -> None:
     settings = Settings(
         app_env="development",
         database_url="postgresql+psycopg://user:pass@localhost:5432/opsdesk",
+        **JWT_TEST_SETTINGS,
     )
 
     assert settings.app_env == "development"
@@ -124,4 +134,5 @@ def test_settings_reject_missing_or_invalid_environment(environment: str) -> Non
         Settings(
             app_env=environment,
             database_url="postgresql+psycopg://user:pass@localhost:5432/opsdesk",
+            **JWT_TEST_SETTINGS,
         )
