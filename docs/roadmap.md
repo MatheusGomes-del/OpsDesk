@@ -66,7 +66,7 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Validação:** benchmark executado no ambiente local com 6 combinações, aquecimento e 10 repetições. A suíte completa passou com **34 testes aprovados, nenhum falho ou ignorado**, incluindo `test_postgres_users_auth_migration_lifecycle` em PostgreSQL 16 temporário, isolado e sem volume persistente. Os doubles de dependência nos testes de health usam provedores assíncronos para evitar bloqueio de threadpool no `ASGITransport` deste ambiente.
 
-### Etapa 3 — Fluxos de Users e Auth — Em andamento
+### Etapa 3 — Fluxos de Users e Auth — Concluída
 
 **Escopo global:** provisionamento controlado, login, access JWT, refresh rotativo, logout e autorização inicial.
 
@@ -80,7 +80,11 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 
 **Subetapa de logout — Implementada e validada:** `POST /api/v1/auth/logout` usa identidade e sessão da dependência existente, retorna 204 após revogar sessão e refresh tokens na mesma transação. Locks seguem a ordem sessão → tokens, igual ao refresh. PostgreSQL real valida logout repetido, falhas de UPDATE/commit, dois logouts simultâneos e as duas ordens de corrida entre refresh e logout. O commit de logout invalida access tokens emitidos anteriormente.
 
-**Limites ainda pendentes:** autorização por papéis, provisionamento do administrador e decisão final de transporte para cliente web. Hoje os tokens são devolvidos em JSON; cliente web deverá adotar cookies `HttpOnly`, `Secure` e `SameSite` com proteção CSRF e avaliar impacto de XSS antes de produção.
+**Subetapa de RBAC e bootstrap administrativo — Implementada e validada:** a dependência `require_roles` reutiliza `get_authenticated_identity`, lê `admin`/`user` do PostgreSQL e nega por padrão com 403. Nenhum endpoint administrativo de negócio existe ainda, então nenhum endpoint de produção recebeu privilégio artificial; o guard foi demonstrado em rota exclusiva de teste. `opsdesk-admin provision-first-admin` usa prompt oculto, Argon2id e advisory lock transacional; exige tabela `users` vazia, não promove contas e serializa tentativas concorrentes. PostgreSQL real confirmou apenas um admin na corrida, rollback de INSERT, hash e papel persistidos, normalização e papéis lidos novamente a cada requisição.
+
+**Validação da Etapa 3:** suíte completa com PostgreSQL real: 103 testes aprovados, nenhum ignorado; `pip check`, compileall e `git diff --check` aprovados.
+
+**Limites ainda pendentes:** endpoints administrativos de negócio e matriz de autorização por recurso, a definir junto das operações de Users/Incidents. O bootstrap não guarda marcador histórico depois que todas as contas forem removidas; nesse estado vazio, o operador pode executar novamente o comando. O transporte final de tokens para cliente web também permanece pendente.
 
 **Aceitação:**
 
@@ -88,6 +92,8 @@ As entregas 6 e 7 dependem do ambiente containerizado e de uma aplicação oper�
 - Tokens expirados, adulterados, com algoritmo ou claims inválidos são rejeitados.
 - Refresh rotaciona o token e invalida o anterior; reutilização revoga a sessão e a família de refresh tokens.
 - Usuário desabilitado e sessão revogada não autenticam nem renovam.
+- Dependência RBAC permite apenas papéis persistidos válidos e retorna 403 para papel não autorizado.
+- Bootstrap administrativo não aceita role no payload, não promove conta existente e permite somente um provisionamento enquanto users estiver vazia.
 - Testes cobrem limites de acesso e falhas de autenticação.
 - Logs não contêm senhas, hashes, tokens ou cabeçalhos de autorização.
 

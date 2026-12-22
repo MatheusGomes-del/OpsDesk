@@ -33,7 +33,7 @@ support requests, incidents, and infrastructure assets.
 
 ## Project Status
 
-Backend foundation implemented: FastAPI application, validated environment configuration, PostgreSQL connectivity, SQLAlchemy session management, and Alembic migration infrastructure. The initial Users/Auth persistence schema is implemented in migration `0002_users_auth`; authentication flows and incident workflows remain planned.
+Backend foundation implemented: FastAPI application, validated environment configuration, PostgreSQL connectivity, SQLAlchemy session management, and Alembic migration infrastructure. The initial Users/Auth schema, login, refresh rotation, logout, persisted role checks, and controlled first-administrator provisioning are implemented. Incident workflows remain planned.
 
 ## Backend local development
 
@@ -80,8 +80,24 @@ alembic current
 The initial Alembic revision is intentionally empty and records a version
 baseline. Migration `0002_users_auth` creates the initial `users`,
 `auth_sessions`, and `auth_refresh_tokens` tables. Argon2id password hashing
-and isolated access JWT issuance/validation are implemented. Authentication
-endpoints and complete login/refresh/logout flows remain pending.
+and isolated access JWT issuance/validation are implemented. Login, refresh,
+logout, persisted role authorization dependencies, and controlled first-admin
+provisioning are available. The API has no administrative business endpoint
+yet, so the RBAC dependency is ready for the first real privileged operation.
+
+To provision the first administrator, apply migrations and invoke the explicit
+operator command from an activated environment:
+
+```bash
+alembic upgrade head
+opsdesk-admin provision-first-admin
+```
+
+The command prompts for name and normalized email; password input is hidden and
+confirmed interactively, never accepted as a command-line option. It uses the
+validated `.env` database settings, Argon2id, and a PostgreSQL transaction-scoped
+advisory lock. It only runs while the `users` table is empty, never promotes an
+existing account, and refuses to run after any account has been created.
 
 Health endpoints:
 

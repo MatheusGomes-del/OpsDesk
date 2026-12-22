@@ -1,4 +1,6 @@
 from sqlalchemy.orm import configure_mappers
+from pydantic import ValidationError
+import pytest
 
 from app.db.base import Base
 from app.modules.auth.models import AuthRefreshToken, AuthSession
@@ -67,7 +69,12 @@ def test_user_schemas_validate_and_do_not_expose_input_password_in_repr() -> Non
     assert user.name == "Ops User"
     assert user.email == "ops@example.com"
     assert "secret-value" not in repr(user)
-    assert user.role == "user"
+    assert "role" not in UserCreate.model_fields
+    with pytest.raises(ValidationError):
+        UserCreate(
+            name="Attacker", email="attacker@example.test", password="secret-value",
+            role="admin",
+        )
     assert UserStatusUpdate(is_active=False).is_active is False
     assert UserRead.model_config["from_attributes"] is True
     assert "password_hash" not in UserRead.model_fields

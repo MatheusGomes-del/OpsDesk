@@ -6,12 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class UserCreate(BaseModel):
-    """Input for controlled user provisioning; never log this model."""
+    """Non-privileged user input; role is never accepted from a payload."""
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024, repr=False)
-    role: Literal["admin", "user"] = "user"
 
     @field_validator("name")
     @classmethod

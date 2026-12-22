@@ -19,6 +19,9 @@ dependencies = [
     "uvicorn[standard]>=0.27,<1.0",
 ]
 
+[project.scripts]
+opsdesk-admin = "app.cli.admin:main"
+
 [project.optional-dependencies]
 dev = [
     "httpx>=0.27,<1.0",
