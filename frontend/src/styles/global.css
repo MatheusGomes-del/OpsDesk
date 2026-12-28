@@ -78,6 +78,7 @@ svg { width: 20px; height: 20px; flex: none; }
 .password-toggle svg { width: 17px; height: 17px; }
 .primary-button { height: 46px; margin-top: 25px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 7px; color: white; background: #1b668f; box-shadow: 0 5px 12px rgba(25, 91, 128, .16); font-size: 12px; font-weight: 700; cursor: pointer; transition: background .18s, transform .18s; }
 .primary-button:hover { background: #155879; transform: translateY(-1px); }
+.primary-button:disabled { cursor: wait; opacity: .7; transform: none; }
 .primary-button svg { width: 16px; height: 16px; }
 .form-notice { margin: 14px 0 -11px; padding: 10px 12px; border: 1px solid #d6e9f0; border-radius: 6px; color: #326780; background: #f2f9fb; font-size: 11px; line-height: 1.5; }
 .login-footnote { margin: 22px 0 0; color: #97a2ac; text-align: center; font-size: 10px; line-height: 1.6; }
@@ -109,6 +110,8 @@ svg { width: 20px; height: 20px; flex: none; }
 .profile-copy { min-width: 0; }
 .sidebar-profile strong { overflow: hidden; color: #d7e2e9; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-profile small { margin-top: 3px; color: #8199a8; font-size: 9px; }
+.logout-button { padding: 5px 7px; border: 1px solid rgba(172, 196, 210, .2); border-radius: 5px; color: #d7e2e9; background: transparent; font-size: 10px; cursor: pointer; }
+.logout-button:hover { background: rgba(255, 255, 255, .08); }
 .profile-chevron { width: 15px; height: 15px; margin-left: auto; color: #728b9b; }
 .main-column { min-height: 100vh; margin-left: 242px; }
 .topbar { height: 66px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(24px, 4vw, 58px); border-bottom: 1px solid #e7ebef; background: #fff; }

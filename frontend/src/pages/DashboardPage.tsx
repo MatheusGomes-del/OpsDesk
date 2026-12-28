@@ -1,16 +1,17 @@
-import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
+import { useAuth } from '../app/auth'
 
 export function DashboardPage() {
+  const { user } = useAuth()
   return (
     <div className="dashboard-page">
       <div className="page-heading">
         <div><div className="eyebrow eyebrow--muted">ESPAÇO DE TRABALHO</div><h1>Visão geral</h1><p>Um ponto de partida para as operações de TI.</p></div>
-        <span className="preview-badge"><span /> Prévia da interface</span>
+        <span className="preview-badge"><span /> Identidade verificada pela API</span>
       </div>
 
       <section className="welcome-card">
-        <div className="welcome-copy"><span className="welcome-kicker">OPS DESK / HOME</span><h2>Bom ter você por aqui.</h2><p>Esta base visual está pronta. Assim que as APIs de operação estiverem disponíveis, as informações reais aparecerão neste espaço.</p><Link to="/login" className="welcome-link">Voltar ao acesso <Icon name="arrow" /></Link></div>
+        <div className="welcome-copy"><span className="welcome-kicker">OPS DESK / HOME</span><h2>Olá, {user?.name}.</h2><p>Você está autenticado como {user?.email} com perfil {user?.role}. Os módulos operacionais serão conectados quando as APIs correspondentes estiverem disponíveis.</p></div>
         <div className="welcome-graphic" aria-hidden="true"><div className="graphic-ring graphic-ring--outer" /><div className="graphic-ring graphic-ring--inner" /><div className="graphic-center"><Icon name="grid" /></div><i className="graphic-dot graphic-dot--a" /><i className="graphic-dot graphic-dot--b" /><i className="graphic-dot graphic-dot--c" /></div>
       </section>
 
